@@ -33,7 +33,7 @@ rule run_method:
         output_dir = os.path.join(output_dir, "{CHROM}"),
         nn_file = os.path.join(output_dir, "{CHROM}", "trained_model.bson")
     resources:
-        mem = "8G",
+        mem = "18G",
         partition = "shared",
         time = "2:00:00"
     threads:
@@ -43,10 +43,15 @@ rule run_method:
         mkdir -p {params.logs_dir}
         mkdir -p {params.output_dir}
         
+        # first pass through each chunk in chromosome
         cat {input} | while read block; do 
+            mkdir -p {params.output_dir}/$block
+            output_file={params.output_dir}/$block/PRSFNN_out.tsv
             echo "block = $block" 1>{params.logs_dir}/$block.stdout 2>{params.logs_dir}/$block.stderr
-            {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.main(ARGS[1], ARGS[2], ARGS[3], ARGS[4], "{params.nn_file}")' $block {ANNOT_DIR} {LD_DIR} {GWAS} 1>{params.logs_dir}/$block.stdout 2>{params.logs_dir}/$block.stderr
+            {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.main(ARGS[1], ARGS[2], ARGS[3], ARGS[4], "{params.nn_file}", ARGS[5])' $block {ANNOT_DIR} {LD_DIR} {GWAS} $output_file 1>>{params.logs_dir}/$block.stdout 2>>{params.logs_dir}/$block.stderr
         done
+
+        # TODO: Implement second pass through each chunk in chromosome with frozen nn
 
         touch {output}
         """
