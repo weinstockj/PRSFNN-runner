@@ -45,7 +45,7 @@ rule run_method:
         
         cat {input} | while read block; do 
             echo "block = $block" 1>{params.logs_dir}/$block.stdout 2>{params.logs_dir}/$block.stderr
-            {JULIA_BINARY} --project={PROJECT_FILE} --sysimage {SYSIMAGE} -t {threads} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.main(ARGS[1], ARGS[2], ARGS[3], ARGS[4], "{params.nn_file}")' $block {ANNOT_DIR} {LD_DIR} {GWAS}
+            {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.main(ARGS[1], ARGS[2], ARGS[3], ARGS[4], "{params.nn_file}")' $block {ANNOT_DIR} {LD_DIR} {GWAS} 1>{params.logs_dir}/$block.stdout 2>{params.logs_dir}/$block.stderr
         done
 
         touch {output}
