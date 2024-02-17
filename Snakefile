@@ -33,11 +33,11 @@ rule run_method:
         output_dir = os.path.join(output_dir, "{CHROM}"),
         nn_file = os.path.join(output_dir, "{CHROM}", "trained_model.bson")
     resources:
-        mem = "18G",
+        mem = "22G",
         partition = "shared",
         time = "2:00:00"
     threads:
-        4
+        3
     shell:
         """
         mkdir -p {params.logs_dir}
