@@ -1,4 +1,5 @@
 import os
+import pandas
 
 LD_blocks_dir = "/data/abattle4/jweins17/PRS/data/ld_blocks"
 
@@ -6,6 +7,21 @@ if not os.path.isdir(LD_blocks_dir):
     IOError(f"{LD_blocks_dir} does not exist")
 
 CHROMS, = glob_wildcards(f"{LD_blocks_dir}/{{ID}}.txt")
+
+BLOCKS = []
+BLOCK_TO_CHROM_container = {}
+for CHROM in CHROMS:
+    fname = f"{LD_blocks_dir}/{CHROM}.txt"
+    with open(fname, "r") as file:
+        for line in file.readlines():
+            B = line.strip()
+            BLOCKS.append(B)
+            BLOCK_TO_CHROM_container[B] = CHROM
+
+def BLOCK_TO_CHROM(block, container):
+    return container[block]
+
+print(f"Found {len(BLOCKS)} total blocks")
 
 output_dir = "../output"
 logs_dir = "logs"
@@ -22,9 +38,11 @@ GWAS = "bmi_gwas.tsv"
 
 rule all:
     input:
-        expand(os.path.join(output_dir, "{CHROM}.done"), CHROM = CHROMS)
+        expand(os.path.join(output_dir, "{CHROM}.done"), CHROM = CHROMS),
+        expand(os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_final.tsv"), BLOCK = BLOCKS),
+        os.path.join(output_dir, "PRSFNN_out_final.tsv") 
     
-rule run_method:
+rule run_method_first:
     input:
         os.path.join(LD_blocks_dir, "{CHROM}.txt")
     output:
@@ -52,7 +70,60 @@ rule run_method:
             {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -J{SYSIMAGE} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.main(ARGS[1], ARGS[2], ARGS[3], ARGS[4], "{params.nn_file}", ARGS[5])' $block {ANNOT_DIR} {LD_DIR} {GWAS} $output_file 1>>{params.logs_dir}/$block.stdout 2>>{params.logs_dir}/$block.stderr
         done
 
-        # TODO: Implement second pass through each chunk in chromosome with frozen nn
-
         touch {output}
         """
+
+rule run_method_second:
+    input:
+        expand(os.path.join(output_dir, "{CHROM}.done"), CHROM = CHROMS)
+    output:
+        out  = os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_final.tsv")
+    params:
+        nn_file = lambda wildcards: os.path.join(
+            output_dir, 
+            BLOCK_TO_CHROM(wildcards.BLOCK, BLOCK_TO_CHROM_container),
+            "trained_model.bson"
+        ),
+        logs_dir = lambda wildcards: os.path.join(
+            logs_dir, 
+            wildcards.BLOCK
+        ),
+        output_dir = lambda wildcards: os.path.join(
+                output_dir,
+                wildcards.BLOCK
+        ),
+    resources:
+        mem = "16G",
+        partition = "shared",
+        time = "1:00:00"
+    threads:
+        4
+    shell:
+        """
+        mkdir -p {params.output_dir}
+        mkdir -p {params.logs_dir}
+        block={wildcards.BLOCK}
+
+        echo "Now running again in block {wildcards.BLOCK} with frozen nn" >> {params.logs_dir}/$block.stdout
+
+        {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -J{SYSIMAGE} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.main(ARGS[1], ARGS[2], ARGS[3], ARGS[4], "{params.nn_file}", ARGS[5]; train_nn = false)' $block {ANNOT_DIR} {LD_DIR} {GWAS} {output.out} 1>>{params.logs_dir}/$block.stdout 2>>{params.logs_dir}/$block.stderr
+
+        """
+
+rule gather:
+    input:
+        expand(os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_final.tsv"), BLOCK = BLOCKS)
+    output:
+        os.path.join(output_dir, "PRSFNN_out_final.tsv") 
+    resources:
+        mem = "3G",
+        partition = "shared",
+        time = "1:00:00"
+    threads:
+        1
+    shell:
+        """
+        awk 'NR == 1 || FNR > 1' {input} > {output}
+        """
+        
+
