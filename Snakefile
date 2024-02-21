@@ -38,13 +38,30 @@ GWAS = "bmi_gwas.tsv"
 
 rule all:
     input:
+        SYSIMAGE,
         expand(os.path.join(output_dir, "{CHROM}.done"), CHROM = CHROMS),
         expand(os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_final.tsv"), BLOCK = BLOCKS),
         os.path.join(output_dir, "PRSFNN_out_final.tsv") 
+
+rule create_sysimage:
+    output:
+        SYSIMAGE
+    threads:
+        6
+    resources:
+        mem = "12G",
+        partition = "shared",
+        time = "1:00:00"
+    shell:
+        """
+        cd {SRC} 
+        {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -e 'push!(LOAD_PATH, "{SRC}"); using PackageCompiler; create_sysimage(["PRSFNN"]; sysimage_path = "{output}")'
+        """
     
 rule run_method_first:
     input:
-        os.path.join(LD_blocks_dir, "{CHROM}.txt")
+        blocks = os.path.join(LD_blocks_dir, "{CHROM}.txt"),
+        sysimage = SYSIMAGE 
     output:
         os.path.join(output_dir, "{CHROM}.done")
     params:
@@ -63,11 +80,12 @@ rule run_method_first:
         mkdir -p {params.output_dir}
         
         # first pass through each chunk in chromosome
-        cat {input} | while read block; do 
+        cat {input.blocks} | while read block; do 
             mkdir -p {params.output_dir}/$block
-            output_file={params.output_dir}/$block/PRSFNN_out.tsv
+            beta_output_file={params.output_dir}/$block/PRSFNN_out.tsv
+            interpretation_output_file={params.output_dir}/$block/PRSFNN_interpretation.tsv
             echo "block = $block" 1>{params.logs_dir}/$block.stdout 2>{params.logs_dir}/$block.stderr
-            {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -J{SYSIMAGE} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.main(ARGS[1], ARGS[2], ARGS[3], ARGS[4], "{params.nn_file}", ARGS[5])' $block {ANNOT_DIR} {LD_DIR} {GWAS} $output_file 1>>{params.logs_dir}/$block.stdout 2>>{params.logs_dir}/$block.stderr
+            {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -J{SYSIMAGE} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.main(ARGS[1], ARGS[2], ARGS[3], ARGS[4], "{params.nn_file}", ARGS[5], ARGS[6])' $block {ANNOT_DIR} {LD_DIR} {GWAS} $beta_output_file $interpretation_output_file 1>>{params.logs_dir}/$block.stdout 2>>{params.logs_dir}/$block.stderr
         done
 
         touch {output}
@@ -77,7 +95,8 @@ rule run_method_second:
     input:
         expand(os.path.join(output_dir, "{CHROM}.done"), CHROM = CHROMS)
     output:
-        out  = os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_final.tsv")
+        out_betas  = os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_final.tsv"),
+        out_interpretation  = os.path.join(output_dir, "{BLOCK}", "PRSFNN_interpretation_final.tsv")
     params:
         nn_file = lambda wildcards: os.path.join(
             output_dir, 
@@ -106,7 +125,7 @@ rule run_method_second:
 
         echo "Now running again in block {wildcards.BLOCK} with frozen nn" >> {params.logs_dir}/$block.stdout
 
-        {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -J{SYSIMAGE} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.main(ARGS[1], ARGS[2], ARGS[3], ARGS[4], "{params.nn_file}", ARGS[5]; train_nn = false)' $block {ANNOT_DIR} {LD_DIR} {GWAS} {output.out} 1>>{params.logs_dir}/$block.stdout 2>>{params.logs_dir}/$block.stderr
+        {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -J{SYSIMAGE} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.main(ARGS[1], ARGS[2], ARGS[3], ARGS[4], "{params.nn_file}", ARGS[5], ARGS[6]; train_nn = false)' $block {ANNOT_DIR} {LD_DIR} {GWAS} {output.out_betas} {output.out_interpretation} 1>>{params.logs_dir}/$block.stdout 2>>{params.logs_dir}/$block.stderr
 
         """
 
