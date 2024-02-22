@@ -41,7 +41,8 @@ rule all:
         SYSIMAGE,
         expand(os.path.join(output_dir, "{CHROM}.done"), CHROM = CHROMS),
         expand(os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_final.tsv"), BLOCK = BLOCKS),
-        os.path.join(output_dir, "PRSFNN_out_final.tsv") 
+        os.path.join(output_dir, "PRSFNN_out_final.tsv"),
+        os.path.join(output_dir, "PRSFNN_GWAS_scatter.png")
 
 rule create_sysimage:
     output:
@@ -143,6 +144,23 @@ rule gather:
     shell:
         """
         awk 'NR == 1 || FNR > 1' {input} > {output}
+        """
+        
+rule plot:
+    input:
+        os.path.join(output_dir, "PRSFNN_out_final.tsv") 
+    output:
+        os.path.join(output_dir, "PRSFNN_GWAS_scatter.png")
+    threads: 1 
+    resources:
+        mem = "12G",
+        partition = "shared",
+        time = "1:00:00"
+    shell:
+        """
+        mamba activate R 
+        Rscript -e "renv::restore()"
+        Rscript {input} {LD_blocks_dir}
         """
         
 
