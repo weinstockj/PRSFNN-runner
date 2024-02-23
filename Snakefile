@@ -152,15 +152,20 @@ rule plot:
     output:
         os.path.join(output_dir, "PRSFNN_GWAS_scatter.png")
     threads: 1 
+    params:
+        log_dir = os.path.join(logs_dir, "plot_effect_sizes")
     resources:
         mem = "12G",
         partition = "shared",
         time = "1:00:00"
     shell:
         """
-        mamba activate R 
-        Rscript -e "renv::restore()"
-        Rscript {input} {LD_blocks_dir}
+        mkdir -p {params.log_dir}
+        set +u
+        source ~/.bashrc
+        mamba activate R  1>{params.log_dir}/stdout 2>{params.log_dir}/stderr
+        Rscript -e "renv::restore()" 1>>{params.log_dir}/stdout 2>>{params.log_dir}/stderr
+        Rscript plot_effect_sizes.R {input} {LD_blocks_dir} 1>>{params.log_dir}/stdout 2>>{params.log_dir}/stderr
         """
         
 

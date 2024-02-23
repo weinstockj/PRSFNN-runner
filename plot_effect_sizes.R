@@ -12,8 +12,9 @@ suppressPackageStartupMessages({
     library(logger)
 })
 
-# args = commandArgs(trailingOnly=TRUE)
-# input_file = args[1]
+args = commandArgs(trailingOnly=TRUE)
+input_file = args[1]
+input_chunks = args[2]
 # input_file = "../output/PRSFNN_out_final.tsv" 
 # input_chunks = "/data/abattle4/jweins17/PRS/data/ld_blocks"
 
