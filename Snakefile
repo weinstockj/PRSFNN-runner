@@ -36,6 +36,9 @@ ANNOT_DIR = "/data/abattle4/april/hi_julia/annotations/ccre/celltypes"
 LD_DIR = "/data/abattle4/jweins17/LD_REF_PANEL/output/bcf"
 GWAS = "bmi_gwas.tsv"
 
+CONDA = "/home/jweins17/data-abattle4/jweins17/mambaforge/etc/profile.d/conda.sh"
+MAMBA = "/home/jweins17/data-abattle4/jweins17/mambaforge/etc/profile.d/mamba.sh"
+
 rule all:
     input:
         SYSIMAGE,
@@ -162,7 +165,8 @@ rule plot:
         """
         mkdir -p {params.log_dir}
         set +u
-        source ~/.bashrc
+        source {CONDA} && source {MAMBA} 
+        set -u
         mamba activate R  1>{params.log_dir}/stdout 2>{params.log_dir}/stderr
         Rscript -e "renv::restore()" 1>>{params.log_dir}/stdout 2>>{params.log_dir}/stderr
         Rscript plot_effect_sizes.R {input} {LD_blocks_dir} 1>>{params.log_dir}/stdout 2>>{params.log_dir}/stderr
