@@ -60,7 +60,7 @@ rule create_sysimage:
     threads:
         6
     resources:
-        mem = "12G",
+        mem = "15G",
         partition = "shared",
         time = "1:00:00"
     shell:
