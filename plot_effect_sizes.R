@@ -81,6 +81,8 @@ estimates %>%
     ) %>%
     ungroup %>%
     collect %>% 
+    arrange(desc(h2)) %>%
+    as.data.frame %>%
     print
 
 log_info("Plot all points")
