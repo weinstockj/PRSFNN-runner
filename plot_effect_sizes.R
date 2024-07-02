@@ -72,6 +72,17 @@ cor_by_chunk %>%
     head %>%
     print
 
+log_info("h2 by chrom") 
+
+estimates %>%
+    group_by(chrom.x) %>%
+    summarize(
+        h2 = sum((alpha * mu)^2)
+    ) %>%
+    ungroup %>%
+    collect %>% 
+    print
+
 log_info("Plot all points")
 plot = estimates %>%
     inner_join(cor_by_chunk, by = c("chrom.x", "chunks")) %>%
@@ -80,8 +91,8 @@ plot = estimates %>%
         geom_point(alpha = .5) +
         scale_colour_viridis_c() +
         cowplot::theme_cowplot(font_size = 12) +
-        xlim(-.5, .5) +
-        ylim(-.5, .5) +
+        # xlim(-.5, .5) +
+        # ylim(-.5, .5) +
         labs(x = "PRSFNN posterior mean", y = "GWAS effect size") +
         geom_abline(aes(intercept = 0, slope = 1), linetype = "dashed") 
 
@@ -100,8 +111,8 @@ plot = estimates %>%
         # scale_colour_viridis_c() +
         # scale_colour_viridis_d() +
         cowplot::theme_cowplot(font_size = 12) +
-        xlim(-.5, .5) +
-        ylim(-.5, .5) +
+        # xlim(-.5, .5) +
+        # ylim(-.5, .5) +
         labs(x = "PRSFNN posterior mean", y = "GWAS effect size") +
         geom_abline(aes(intercept = 0, slope = 1), linetype = "dashed") 
 
