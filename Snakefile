@@ -1,7 +1,11 @@
 import os
 import pandas
+import yaml
 
-LD_blocks_dir = "/data/abattle4/jweins17/PRS/data/ld_blocks"
+with open("config.yaml") as f:
+    cfg = yaml.load(f, Loader=yaml.FullLoader)
+
+LD_blocks_dir = cfg["LD_blocks_dir"]
 
 if not os.path.isdir(LD_blocks_dir):
     IOError(f"{LD_blocks_dir} does not exist")
@@ -23,27 +27,30 @@ def BLOCK_TO_CHROM(block, container):
 
 print(f"Found {len(BLOCKS)} total blocks")
 
-output_dir = "../output"
-logs_dir = "logs"
+output_dir = cfg["output_dir"]
+logs_dir = cfg["logs_dir"]
 
-JULIA_BINARY="/home/jweins17/downloads/bin/julia-1.9.4/bin/julia"
+JULIA_BINARY = cfg["JULIA_BINARY"]
 
-PROJECT_FILE = "/data/abattle4/jweins17/PRS/Project.toml"
-#SYSIMAGE = "/data/abattle4/jweins17/PRS/Plots.so"
-SYSIMAGE = "/data/abattle4/jweins17/PRS/PRSFNN.so"
-SRC = "/data/abattle4/jweins17/PRS"
-ANNOT_DIR = "/data/abattle4/april/hi_julia/annotations/ccre/celltypes"
-LD_DIR = "/data/abattle4/jweins17/LD_REF_PANEL/output/bcf"
-GWAS = "bmi_gwas.tsv"
-
-CONDA = "/home/jweins17/data-abattle4/jweins17/mambaforge/etc/profile.d/conda.sh"
-MAMBA = "/home/jweins17/data-abattle4/jweins17/mambaforge/etc/profile.d/mamba.sh"
+PROJECT_FILE = cfg["PROJECT_FILE"]
+SYSIMAGE = cfg["SYSIMAGE"]
+SRC = cfg["SRC"]
+ANNOT_DIR = cfg["ANNOT_DIR"]
+ANNOT_SUFFIX = cfg["ANNOT_SUFFIX"]
+LD_DIR = cfg["LD_DIR"]
+LD_SUFFIX = cfg["LD_SUFFIX"]
+GWAS_DIR = cfg["GWAS_DIR"]
+GWAS_SUFFIX = cfg["GWAS_SUFFIX"]
+CONDA = cfg["CONDA"]
+MAMBA = cfg["MAMBA"]
 
 rule all:
     input:
         SYSIMAGE,
-        expand(os.path.join(output_dir, "{CHROM}.done"), CHROM = CHROMS),
-        expand(os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_final.tsv"), BLOCK = BLOCKS),
+        #expand(os.path.join(output_dir, "{CHROM}.done"), CHROM = CHROMS),
+        expand(os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_initial.tsv"), BLOCK = BLOCKS),
+        os.path.join(output_dir, "PRSFNN_out_initial.tsv"),
+        os.path.join(output_dir, "trained_model.bson"),
         os.path.join(output_dir, "PRSFNN_out_final.tsv"),
         os.path.join(output_dir, "PRSFNN_GWAS_scatter.png")
 
@@ -64,14 +71,16 @@ rule create_sysimage:
     
 rule run_method_first:
     input:
-        blocks = os.path.join(LD_blocks_dir, "{CHROM}.txt"),
         sysimage = SYSIMAGE 
     output:
-        os.path.join(output_dir, "{CHROM}.done")
+        betas = os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_initial.tsv")
     params:
-        logs_dir = os.path.join(logs_dir, "{CHROM}"),
-        output_dir = os.path.join(output_dir, "{CHROM}"),
-        nn_file = os.path.join(output_dir, "{CHROM}", "trained_model.bson")
+        logs_dir = lambda w: os.path.join(logs_dir, w.BLOCK),
+        output_dir = lambda w: os.path.join(output_dir, w.BLOCK),
+        LD_DIR = lambda w: os.path.join(LD_DIR, w.BLOCK, LD_SUFFIX),
+        ANNOT_PATH = lambda w: os.path.join(ANNOT_DIR, w.BLOCK, ANNOT_SUFFIX),
+        GWAS_PATH = lambda w: os.path.join(GWAS_DIR, w.BLOCK, GWAS_SUFFIX),
+        nn_file = lambda w: os.path.join(output_dir, w.BLOCK, "trained_model.bson")
     resources:
         mem = "16G",
         partition = "shared",
@@ -83,38 +92,61 @@ rule run_method_first:
         mkdir -p {params.logs_dir}
         mkdir -p {params.output_dir}
         
-        # first pass through each chunk in chromosome
-        cat {input.blocks} | while read block; do 
-            mkdir -p {params.output_dir}/$block
-            beta_output_file={params.output_dir}/$block/PRSFNN_out.tsv
-            interpretation_output_file={params.output_dir}/$block/PRSFNN_interpretation.tsv
-            echo "block = $block" 1>{params.logs_dir}/$block.stdout 2>{params.logs_dir}/$block.stderr
-            {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -J{SYSIMAGE} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.main(ARGS[1], ARGS[2], ARGS[3], ARGS[4], "{params.nn_file}", ARGS[5], ARGS[6])' $block {ANNOT_DIR} {LD_DIR} {GWAS} $beta_output_file $interpretation_output_file 1>>{params.logs_dir}/$block.stdout 2>>{params.logs_dir}/$block.stderr
-        done
+        interpretation_output_file={params.output_dir}/PRSFNN_interpretation.tsv
+        echo "block = {wildcards.BLOCK}" 1>{params.logs_dir}/stdout.log 2>{params.logs_dir}/stderr.log
+        {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -J{SYSIMAGE} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.main(ARGS[1], ARGS[2], ARGS[3], ARGS[4], "{params.nn_file}", ARGS[5], ARGS[6])' {params.output_dir} {params.ANNOT_PATH} {params.LD_DIR} {params.GWAS_PATH} {output.betas} $interpretation_output_file 1>>{params.logs_dir}/stdout.log 2>>{params.logs_dir}/stderr.log
 
-        touch {output}
         """
+
+rule gather_initial:
+    input:
+        expand(os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_initial.tsv"), BLOCK = BLOCKS)
+    output:
+        os.path.join(output_dir, "PRSFNN_out_initial.tsv") 
+    resources:
+        mem = "3G",
+        partition = "shared",
+        time = "1:00:00"
+    threads:
+        1
+    shell:
+        """
+        awk 'NR == 1 || FNR > 1' {input} > {output}
+        """
+    
+
+rule train_nn:
+    input:
+        betas = rules.gather_initial.output 
+    output:
+        os.path.join(output_dir, "trained_model.bson")
+    params:
+        ANNOT_DIR = ANNOT_DIR,
+        logs_dir = logs_dir
+    resources:
+        mem = "12G",
+        partition = "shared",
+        time = "1:00:00"
+    threads:
+        4
+    shell:
+        """
+  {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -J{SYSIMAGE} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.fit_genome_wide_nn(ARGS[1], ARGS[2], ARGS[3])' {input.betas} {params.ANNOT_DIR} {output}
+        """
+
 
 rule run_method_second:
     input:
-        expand(os.path.join(output_dir, "{CHROM}.done"), CHROM = CHROMS)
+        initial = rules.gather_initial.output,
+        nn_file = rules.train_nn.output
     output:
-        out_betas  = os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_final.tsv"),
-        out_interpretation  = os.path.join(output_dir, "{BLOCK}", "PRSFNN_interpretation_final.tsv")
+        out_betas  = os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_final.tsv")
     params:
-        nn_file = lambda wildcards: os.path.join(
-            output_dir, 
-            BLOCK_TO_CHROM(wildcards.BLOCK, BLOCK_TO_CHROM_container),
-            "trained_model.bson"
-        ),
-        logs_dir = lambda wildcards: os.path.join(
-            logs_dir, 
-            wildcards.BLOCK
-        ),
-        output_dir = lambda wildcards: os.path.join(
-                output_dir,
-                wildcards.BLOCK
-        ),
+        logs_dir = lambda w: os.path.join(logs_dir, w.BLOCK),
+        output_dir = lambda w: os.path.join(output_dir, w.BLOCK),
+        LD_DIR = lambda w: os.path.join(LD_DIR, w.BLOCK, LD_SUFFIX),
+        ANNOT_PATH = lambda w: os.path.join(ANNOT_DIR, w.BLOCK, ANNOT_SUFFIX),
+        GWAS_PATH = lambda w: os.path.join(GWAS_DIR, w.BLOCK, GWAS_SUFFIX)
     resources:
         mem = "16G",
         partition = "shared",
@@ -123,17 +155,16 @@ rule run_method_second:
         4
     shell:
         """
-        mkdir -p {params.output_dir}
-        mkdir -p {params.logs_dir}
         block={wildcards.BLOCK}
+        interpretation_output_file={params.output_dir}/PRSFNN_interpretation.tsv
 
-        echo "Now running again in block {wildcards.BLOCK} with frozen nn" >> {params.logs_dir}/$block.stdout
+        echo "Now running again in block {wildcards.BLOCK} with frozen nn" >> {params.logs_dir}/stdout.log
 
-        {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -J{SYSIMAGE} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.main(ARGS[1], ARGS[2], ARGS[3], ARGS[4], "{params.nn_file}", ARGS[5], ARGS[6]; train_nn = false)' $block {ANNOT_DIR} {LD_DIR} {GWAS} {output.out_betas} {output.out_interpretation} 1>>{params.logs_dir}/$block.stdout 2>>{params.logs_dir}/$block.stderr
+        {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -J{SYSIMAGE} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.main(ARGS[1], ARGS[2], ARGS[3], ARGS[4], "{input.nn_file}", ARGS[5], ARGS[6])' {params.output_dir} {params.ANNOT_PATH} {params.LD_DIR} {params.GWAS_PATH} {output.out_betas} $interpretation_output_file 1>>{params.logs_dir}/stdout.log 2>>{params.logs_dir}/stderr.log
 
         """
 
-rule gather:
+rule gather_final:
     input:
         expand(os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_final.tsv"), BLOCK = BLOCKS)
     output:
@@ -151,7 +182,7 @@ rule gather:
         
 rule plot:
     input:
-        os.path.join(output_dir, "PRSFNN_out_final.tsv") 
+        rules.gather_final.output
     output:
         os.path.join(output_dir, "PRSFNN_GWAS_scatter.png")
     threads: 1 
