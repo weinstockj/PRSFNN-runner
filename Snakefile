@@ -47,12 +47,11 @@ MAMBA = cfg["MAMBA"]
 rule all:
     input:
         SYSIMAGE,
-        #expand(os.path.join(output_dir, "{CHROM}.done"), CHROM = CHROMS),
         expand(os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_initial.tsv"), BLOCK = BLOCKS),
-        os.path.join(output_dir, "PRSFNN_out_initial.tsv"),
+        os.path.join(output_dir, "PRSFNN_out_initial.tsv")
         os.path.join(output_dir, "trained_model.bson"),
-        os.path.join(output_dir, "PRSFNN_out_final.tsv"),
-        os.path.join(output_dir, "PRSFNN_GWAS_scatter.png")
+        os.path.join(output_dir, "PRSFNN_out_final.tsv")
+        # os.path.join(output_dir, "PRSFNN_GWAS_scatter.png")
 
 rule create_sysimage:
     output:
@@ -180,27 +179,27 @@ rule gather_final:
         awk 'NR == 1 || FNR > 1' {input} > {output}
         """
         
-rule plot:
-    input:
-        rules.gather_final.output
-    output:
-        os.path.join(output_dir, "PRSFNN_GWAS_scatter.png")
-    threads: 1 
-    params:
-        log_dir = os.path.join(logs_dir, "plot_effect_sizes")
-    resources:
-        mem = "12G",
-        partition = "shared",
-        time = "1:00:00"
-    shell:
-        """
-        mkdir -p {params.log_dir}
-        set +u
-        source {CONDA} && source {MAMBA} 
-        set -u
-        mamba activate R  1>{params.log_dir}/stdout 2>{params.log_dir}/stderr
-        Rscript -e "renv::restore()" 1>>{params.log_dir}/stdout 2>>{params.log_dir}/stderr
-        Rscript plot_effect_sizes.R {input} {LD_blocks_dir} 1>>{params.log_dir}/stdout 2>>{params.log_dir}/stderr
-        """
+# rule plot:
+#     input:
+#         rules.gather_final.output
+#     output:
+#         os.path.join(output_dir, "PRSFNN_GWAS_scatter.png")
+#     threads: 1 
+#     params:
+#         log_dir = os.path.join(logs_dir, "plot_effect_sizes")
+#     resources:
+#         mem = "12G",
+#         partition = "shared",
+#         time = "1:00:00"
+#     shell:
+#         """
+#         mkdir -p {params.log_dir}
+#         set +u
+#         source {CONDA} && source {MAMBA} 
+#         set -u
+#         mamba activate R  1>{params.log_dir}/stdout 2>{params.log_dir}/stderr
+#         Rscript -e "renv::restore()" 1>>{params.log_dir}/stdout 2>>{params.log_dir}/stderr
+#         Rscript plot_effect_sizes.R {input} {LD_blocks_dir} 1>>{params.log_dir}/stdout 2>>{params.log_dir}/stderr
+#         """
         
 
