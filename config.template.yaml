@@ -1,0 +1,91 @@
+# PRS Runner Configuration Template
+# Copy this file to config.yaml and fill in your specific paths and settings
+
+# Directory containing LD blocks definition files
+LD_blocks_dir: "/path/to/your/ld_blocks"
+
+# Output directory for results
+output_dir: "/path/to/your/output"
+
+# Directory for log files
+logs_dir: "logs"
+
+# Path to Julia binary
+JULIA_BINARY: "/path/to/julia/bin/julia"
+
+# Path to Julia project file
+PROJECT_FILE: "/path/to/your/Project.toml"
+
+# Path to compiled Julia system image
+SYSIMAGE: "/path/to/your/compiled.so"
+
+# Source directory containing PRS code
+SRC: "/path/to/your/prs/src"
+
+# Directory containing annotation files
+ANNOT_DIR: "/path/to/your/annotations"
+
+# Suffix for annotation files
+ANNOT_SUFFIX: "your_annotation_suffix.parquet"
+
+# Directory containing LD reference panel files
+LD_DIR: "/path/to/your/ld_ref_panel"
+
+# Suffix for LD files
+LD_SUFFIX: "your_ld_suffix"
+
+# Directory containing GWAS files
+GWAS_DIR: "/path/to/your/gwas"
+
+# Suffix for GWAS files
+GWAS_SUFFIX: "your_gwas_suffix.tsv"
+
+# Path to conda activation script
+CONDA: "/path/to/conda/etc/profile.d/conda.sh"
+
+# Path to mamba activation script
+MAMBA: "/path/to/mamba/etc/profile.d/mamba.sh"
+
+# Resource configurations for different rules
+resources:
+  create_sysimage:
+    threads: 6
+    mem: "15G"
+    partition: "shared"
+    time: "1:00:00"
+  
+  run_method_first:
+    threads: 4
+    mem: "16G"
+    partition: "shared"
+    time: "2:00:00"
+  
+  gather_initial:
+    threads: 1
+    mem: "3G"
+    partition: "shared"
+    time: "1:00:00"
+  
+  train_nn:
+    threads: 4
+    mem: "12G"
+    partition: "shared"
+    time: "1:00:00"
+  
+  run_method_second:
+    threads: 4
+    mem: "16G"
+    partition: "shared"
+    time: "1:00:00"
+  
+  gather_final:
+    threads: 1
+    mem: "3G"
+    partition: "shared"
+    time: "1:00:00"
+  
+  plot:
+    threads: 1
+    mem: "12G"
+    partition: "shared"
+    time: "1:00:00"

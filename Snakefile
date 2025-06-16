@@ -44,6 +44,9 @@ GWAS_SUFFIX = cfg["GWAS_SUFFIX"]
 CONDA = cfg["CONDA"]
 MAMBA = cfg["MAMBA"]
 
+# Load resource configurations
+resources_cfg = cfg.get("resources", {})
+
 rule all:
     input:
         SYSIMAGE,
@@ -57,11 +60,11 @@ rule create_sysimage:
     output:
         SYSIMAGE
     threads:
-        6
+        resources_cfg.get("create_sysimage", {}).get("threads", 6)
     resources:
-        mem = "15G",
-        partition = "shared",
-        time = "1:00:00"
+        mem = resources_cfg.get("create_sysimage", {}).get("mem", "15G"),
+        partition = resources_cfg.get("create_sysimage", {}).get("partition", "shared"),
+        time = resources_cfg.get("create_sysimage", {}).get("time", "1:00:00")
     shell:
         """
         cd {SRC} 
@@ -81,11 +84,11 @@ rule run_method_first:
         GWAS_PATH = lambda w: os.path.join(GWAS_DIR, w.BLOCK, GWAS_SUFFIX),
         nn_file = lambda w: os.path.join(output_dir, w.BLOCK, "trained_model.bson")
     resources:
-        mem = "16G",
-        partition = "shared",
-        time = "2:00:00"
+        mem = resources_cfg.get("run_method_first", {}).get("mem", "16G"),
+        partition = resources_cfg.get("run_method_first", {}).get("partition", "shared"),
+        time = resources_cfg.get("run_method_first", {}).get("time", "2:00:00")
     threads:
-        4
+        resources_cfg.get("run_method_first", {}).get("threads", 4)
     shell:
         """
         mkdir -p {params.logs_dir}
@@ -103,11 +106,11 @@ rule gather_initial:
     output:
         os.path.join(output_dir, "PRSFNN_out_initial.tsv") 
     resources:
-        mem = "3G",
-        partition = "shared",
-        time = "1:00:00"
+        mem = resources_cfg.get("gather_initial", {}).get("mem", "3G"),
+        partition = resources_cfg.get("gather_initial", {}).get("partition", "shared"),
+        time = resources_cfg.get("gather_initial", {}).get("time", "1:00:00")
     threads:
-        1
+        resources_cfg.get("gather_initial", {}).get("threads", 1)
     shell:
         """
         awk 'NR == 1 || FNR > 1' {input} > {output}
@@ -123,11 +126,11 @@ rule train_nn:
         ANNOT_DIR = ANNOT_DIR,
         logs_dir = logs_dir
     resources:
-        mem = "12G",
-        partition = "shared",
-        time = "1:00:00"
+        mem = resources_cfg.get("train_nn", {}).get("mem", "12G"),
+        partition = resources_cfg.get("train_nn", {}).get("partition", "shared"),
+        time = resources_cfg.get("train_nn", {}).get("time", "1:00:00")
     threads:
-        4
+        resources_cfg.get("train_nn", {}).get("threads", 4)
     shell:
         """
   {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -J{SYSIMAGE} -e 'push!(LOAD_PATH, "{SRC}"); using PRSFNN; PRSFNN.fit_genome_wide_nn(ARGS[1], ARGS[2], ARGS[3])' {input.betas} {params.ANNOT_DIR} {output}
@@ -147,11 +150,11 @@ rule run_method_second:
         ANNOT_PATH = lambda w: os.path.join(ANNOT_DIR, w.BLOCK, ANNOT_SUFFIX),
         GWAS_PATH = lambda w: os.path.join(GWAS_DIR, w.BLOCK, GWAS_SUFFIX)
     resources:
-        mem = "16G",
-        partition = "shared",
-        time = "1:00:00"
+        mem = resources_cfg.get("run_method_second", {}).get("mem", "16G"),
+        partition = resources_cfg.get("run_method_second", {}).get("partition", "shared"),
+        time = resources_cfg.get("run_method_second", {}).get("time", "1:00:00")
     threads:
-        4
+        resources_cfg.get("run_method_second", {}).get("threads", 4)
     shell:
         """
         block={wildcards.BLOCK}
@@ -169,11 +172,11 @@ rule gather_final:
     output:
         os.path.join(output_dir, "PRSFNN_out_final.tsv") 
     resources:
-        mem = "3G",
-        partition = "shared",
-        time = "1:00:00"
+        mem = resources_cfg.get("gather_final", {}).get("mem", "3G"),
+        partition = resources_cfg.get("gather_final", {}).get("partition", "shared"),
+        time = resources_cfg.get("gather_final", {}).get("time", "1:00:00")
     threads:
-        1
+        resources_cfg.get("gather_final", {}).get("threads", 1)
     shell:
         """
         awk 'NR == 1 || FNR > 1' {input} > {output}
