@@ -37,14 +37,8 @@ LD_SUFFIX: "your_ld_suffix"
 # Directory containing GWAS files
 GWAS_DIR: "/path/to/your/gwas"
 
-# Suffix for GWAS files
+# Filename for GWAS files
 GWAS_SUFFIX: "your_gwas_suffix.tsv"
-
-# Path to conda activation script
-CONDA: "/path/to/conda/etc/profile.d/conda.sh"
-
-# Path to mamba activation script
-MAMBA: "/path/to/mamba/etc/profile.d/mamba.sh"
 
 # Resource configurations for different rules
 resources:
@@ -84,8 +78,8 @@ resources:
     partition: "shared"
     time: "1:00:00"
   
-  plot:
-    threads: 1
-    mem: "12G"
-    partition: "shared"
-    time: "1:00:00"
+  # plot:
+  #   threads: 1
+  #   mem: "12G"
+  #   partition: "shared"
+  #   time: "1:00:00"
