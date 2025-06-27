@@ -10,7 +10,7 @@ LD_blocks_dir = cfg["LD_blocks_dir"]
 if not os.path.isdir(LD_blocks_dir):
     IOError(f"{LD_blocks_dir} does not exist")
 
-CHROMS, = glob_wildcards(f"{LD_blocks_dir}/{{ID}}.txt")
+CHROMS, = glob_wildcards(os.path.join(LD_blocks_dir, "{ID}.txt"))
 
 BLOCKS = []
 BLOCK_TO_CHROM_container = {}
@@ -27,6 +27,9 @@ def BLOCK_TO_CHROM(block, container):
 
 print(f"Found {len(BLOCKS)} total blocks")
 
+if not len(BLOCKS) > 0:
+    raise Exception("Need at least 1 LD block")
+
 output_dir = cfg["output_dir"]
 logs_dir = cfg["logs_dir"]
 
@@ -41,8 +44,8 @@ LD_DIR = cfg["LD_DIR"]
 LD_SUFFIX = cfg["LD_SUFFIX"]
 GWAS_DIR = cfg["GWAS_DIR"]
 GWAS_SUFFIX = cfg["GWAS_SUFFIX"]
-CONDA = cfg["CONDA"]
-MAMBA = cfg["MAMBA"]
+# CONDA = cfg["CONDA"]
+# MAMBA = cfg["MAMBA"]
 
 # Load resource configurations
 resources_cfg = cfg.get("resources", {})
@@ -51,7 +54,7 @@ rule all:
     input:
         SYSIMAGE,
         expand(os.path.join(output_dir, "{BLOCK}", "PRSFNN_out_initial.tsv"), BLOCK = BLOCKS),
-        os.path.join(output_dir, "PRSFNN_out_initial.tsv")
+        os.path.join(output_dir, "PRSFNN_out_initial.tsv"),
         os.path.join(output_dir, "trained_model.bson"),
         os.path.join(output_dir, "PRSFNN_out_final.tsv")
         # os.path.join(output_dir, "PRSFNN_GWAS_scatter.png")
@@ -68,7 +71,7 @@ rule create_sysimage:
     shell:
         """
         cd {SRC} 
-        {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -e 'push!(LOAD_PATH, "{SRC}"); using PackageCompiler; create_sysimage(["PRSFNN"]; sysimage_path = "{output}")'
+        {JULIA_BINARY} --project={PROJECT_FILE} -t {threads} -e 'push!(LOAD_PATH, "{SRC}"); using Pkg; Pkg.instantiate(); using PackageCompiler; create_sysimage(["PRSFNN"]; sysimage_path = "{output}")'
         """
     
 rule run_method_first:
@@ -81,7 +84,8 @@ rule run_method_first:
         output_dir = lambda w: os.path.join(output_dir, w.BLOCK),
         LD_DIR = lambda w: os.path.join(LD_DIR, w.BLOCK, LD_SUFFIX),
         ANNOT_PATH = lambda w: os.path.join(ANNOT_DIR, w.BLOCK, ANNOT_SUFFIX),
-        GWAS_PATH = lambda w: os.path.join(GWAS_DIR, w.BLOCK, GWAS_SUFFIX),
+        # GWAS_PATH = lambda w: os.path.join(GWAS_DIR, w.BLOCK, GWAS_SUFFIX),
+        GWAS_PATH = lambda w: os.path.join(GWAS_DIR, GWAS_SUFFIX),
         nn_file = lambda w: os.path.join(output_dir, w.BLOCK, "trained_model.bson")
     resources:
         mem = resources_cfg.get("run_method_first", {}).get("mem", "16G"),
@@ -148,7 +152,7 @@ rule run_method_second:
         output_dir = lambda w: os.path.join(output_dir, w.BLOCK),
         LD_DIR = lambda w: os.path.join(LD_DIR, w.BLOCK, LD_SUFFIX),
         ANNOT_PATH = lambda w: os.path.join(ANNOT_DIR, w.BLOCK, ANNOT_SUFFIX),
-        GWAS_PATH = lambda w: os.path.join(GWAS_DIR, w.BLOCK, GWAS_SUFFIX)
+        GWAS_PATH = lambda w: os.path.join(GWAS_DIR, GWAS_SUFFIX)
     resources:
         mem = resources_cfg.get("run_method_second", {}).get("mem", "16G"),
         partition = resources_cfg.get("run_method_second", {}).get("partition", "shared"),

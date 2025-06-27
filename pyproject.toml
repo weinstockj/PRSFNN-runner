@@ -1,0 +1,12 @@
+[project]
+name = "prsfnn-runner"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pandas>=2.3.0",
+    "pyyaml>=6.0.2",
+    "snakemake-executor-plugin-cluster-generic>=1.0.9",
+    "snakemake>=9.6.2",
+]
