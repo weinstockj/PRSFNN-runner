@@ -33,9 +33,9 @@ The pipeline consists of several key steps:
 
 ### Data Requirements
 - **LD blocks definition files** - Text files defining genomic blocks
-- **Annotation files** - Variant annotation data (Parquet format)
-- **LD reference panel** - Linkage disequilibrium reference data
-- **GWAS summary statistics** - Genome-wide association study results
+- **Annotation files** - Variant annotation data (Parquet format) (see [documentation](https://github.com/weinstockj/SNP_annotations))
+- **LD reference panel** - Linkage disequilibrium reference data (see [documentation](https://github.com/weinstockj/LD_REFERENCE_PANEL))
+- **GWAS summary statistics** - Genome-wide association study results (see [documentation](https://github.com/weinstockj/process_neale_lab_GWAS)) 
 
 ## Installation & Setup
 
