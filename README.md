@@ -1,6 +1,6 @@
 # PRS Runner
 
-A Snakemake pipeline for running PRSFNN (Polygenic Risk Score Functional Neural Network) analysis across genomic LD blocks.
+A Snakemake pipeline for running PRSFNN (Polygenic Risk Score with Functional Neural Network) analysis across genomic LD blocks.
 
 ## Overview
 
@@ -26,10 +26,8 @@ The pipeline consists of several key steps:
 
 ### Software Dependencies
 - **Snakemake** - Workflow management
-- **Julia** - Core computational engine (version 1.10+ recommended)
-- **PRSFNN Julia package** - Main analysis module (see [documentation](https://weinstockj.github.io/PRS/dev/))
+- **PRSFNN Julia package** - Module for running PRSFNN itself (see [documentation](https://weinstockj.github.io/PRS/dev/))
 - **SLURM** - Job scheduling (for cluster execution)
-- **Python 3** with PyYAML - Configuration management
 
 ### Data Requirements
 - **LD blocks definition files** - Text files defining genomic blocks
@@ -54,7 +52,6 @@ The pipeline consists of several key steps:
 3. **Set up Julia environment**:
    - Ensure Julia is installed and accessible at the path specified in config.yaml
    - Install PRSFNN package in your Julia environment
-   - Set up the Project.toml file with required dependencies
 
 ## Configuration
 
@@ -104,15 +101,11 @@ snakemake -p --profile slurm -j 150
 
 # Dry run to check workflow
 snakemake -n
-
-# Run specific rules only
-snakemake create_sysimage
-snakemake gather_final
 ```
 
 ## Output Files
 
-The pipeline generates several key outputs in your specified output directory:
+The pipeline generates several outputs in your specified output directory:
 
 - **`PRSFNN_out_initial.tsv`** - Initial PRS results from all blocks
 - **`trained_model.bson`** - Trained neural network model
@@ -128,8 +121,6 @@ scripts/
 ├── config.yaml            # Your configuration
 ├── config.template.yaml   # Configuration template
 ├── run_cluster.sh         # Execution script
-├── plot_effect_sizes.R    # Optional plotting script
-├── environment.yml        # Conda environment
 ├── logs/                  # Execution logs
 └── data/                  # Input data (LD blocks, etc.)
 ```
