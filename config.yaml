@@ -1,6 +1,12 @@
 LD_blocks_dir: "/data/abattle4/jweins17/PRS/data/ld_blocks"
-output_dir: "../output_standardize_beta"
+output_dir: "../output_increase_EM_iterations"
 logs_dir: "logs"
+
+# Number of iterations (alternating PRSFNN runs and NN training)
+max_iterations: 8
+
+# Number of hidden units in the neural network
+nn_hidden_units: 3
 JULIA_BINARY: "/home/jweins17/downloads/bin/julia-1.10.5/bin/julia"
 PROJECT_FILE: "/data/abattle4/jweins17/PRS/Project.toml"
 SYSIMAGE: "/data/abattle4/jweins17/PRS/PRSFNN.so"
@@ -22,13 +28,13 @@ resources:
     partition: "shared"
     time: "1:00:00"
   
-  run_method_first:
+  run_prsfnn:
     threads: 4
     mem: "16G"
     partition: "shared"
     time: "2:00:00"
   
-  gather_initial:
+  gather_iteration:
     threads: 1
     mem: "3G"
     partition: "shared"
@@ -37,18 +43,6 @@ resources:
   train_nn:
     threads: 4
     mem: "12G"
-    partition: "shared"
-    time: "1:00:00"
-  
-  run_method_second:
-    threads: 4
-    mem: "16G"
-    partition: "shared"
-    time: "1:00:00"
-  
-  gather_final:
-    threads: 1
-    mem: "3G"
     partition: "shared"
     time: "1:00:00"
   

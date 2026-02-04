@@ -10,6 +10,17 @@ output_dir: "/path/to/your/output"
 # Directory for log files
 logs_dir: "logs"
 
+# Number of iterations (alternating PRSFNN runs and NN training)
+# Iteration 0: Run PRSFNN without NN, train NN
+# Iteration 1: Run PRSFNN with iter0 NN, train NN
+# ...
+# Iteration N-1: Run PRSFNN with iter(N-2) NN (final output, no NN training)
+max_iterations: 2
+
+# Number of hidden units in the neural network
+# Controls model capacity for learning annotation effects
+nn_hidden_units: 3
+
 # Path to Julia binary
 JULIA_BINARY: "/path/to/julia/bin/julia"
 
@@ -54,13 +65,13 @@ resources:
     partition: "shared"
     time: "1:00:00"
   
-  run_method_first:
+  run_prsfnn:
     threads: 4
     mem: "16G"
     partition: "shared"
     time: "2:00:00"
   
-  gather_initial:
+  gather_iteration:
     threads: 1
     mem: "3G"
     partition: "shared"
@@ -69,18 +80,6 @@ resources:
   train_nn:
     threads: 4
     mem: "12G"
-    partition: "shared"
-    time: "1:00:00"
-  
-  run_method_second:
-    threads: 4
-    mem: "16G"
-    partition: "shared"
-    time: "1:00:00"
-  
-  gather_final:
-    threads: 1
-    mem: "3G"
     partition: "shared"
     time: "1:00:00"
   
