@@ -13,14 +13,44 @@ This pipeline orchestrates the execution of PRSFNN, a Julia-based tool for compu
 
 ## Pipeline Workflow
 
-The pipeline consists of several key steps:
+The pipeline uses an **iterative approach** that alternates between running PRSFNN on individual LD blocks and training a genome-wide neural network. The number of iterations is configurable via `max_iterations` in `config.yaml`.
+
+### Workflow Structure
 
 1. **System Image Creation** (`create_sysimage`) - Compiles Julia dependencies for faster execution
-2. **Initial Block Processing** (`run_method_first`) - Runs PRSFNN on each LD block independently
-3. **Results Aggregation** (`gather_initial`) - Combines results from all blocks
-4. **Neural Network Training** (`train_nn`) - Trains a genome-wide neural network model
-5. **Final Processing** (`run_method_second`) - Re-runs analysis with the trained neural network
-6. **Final Aggregation** (`gather_final`) - Produces final combined results
+
+2. **Iteration Loop** (repeats for each iteration 0 to N-1):
+   - **Block Processing** (`run_prsfnn`) - Runs PRSFNN on each LD block in parallel
+     - Iteration 0: No neural network (initial estimates)
+     - Iteration 1+: Uses neural network trained from previous iteration
+   - **Results Aggregation** (`gather_iteration`) - Combines results from all blocks
+   - **Neural Network Training** (`train_nn`) - Trains genome-wide neural network on aggregated results
+     - Skipped for the final iteration (last iteration is the final output)
+
+### Example: 3 Iterations (`max_iterations: 3`)
+
+```
+Iteration 0: run_prsfnn (no NN) → gather → train_nn_iter0
+Iteration 1: run_prsfnn (uses iter0 NN) → gather → train_nn_iter1  
+Iteration 2: run_prsfnn (uses iter1 NN) → gather (final output)
+```
+
+### Output Structure
+
+```
+output_dir/
+├── iter0/
+│   ├── {BLOCK}/PRSFNN_out.tsv (per-block results)
+│   └── PRSFNN_out_aggregated.tsv
+├── trained_model_iter0.bson
+├── iter1/
+│   ├── {BLOCK}/PRSFNN_out.tsv
+│   └── PRSFNN_out_aggregated.tsv
+├── trained_model_iter1.bson
+...
+└── iter{N-1}/
+    └── PRSFNN_out_aggregated.tsv (final results)
+```
 
 ## Requirements
 
@@ -69,6 +99,12 @@ output_dir: "/path/to/your/output"
 JULIA_BINARY: "/path/to/julia/bin/julia"
 SRC: "/path/to/your/prs/src"
 
+# Number of iterations
+max_iterations: 3  # Alternates between PRSFNN and NN training
+
+# Neural network architecture
+nn_hidden_units: 3  # Number of hidden units in the NN
+
 # Data paths
 ANNOT_DIR: "/path/to/your/annotations"
 LD_DIR: "/path/to/your/ld_ref_panel"
@@ -76,12 +112,35 @@ GWAS_DIR: "/path/to/your/gwas"
 
 # Resource allocation (customizable)
 resources:
-  run_method_first:
+  run_prsfnn:
     threads: 4
     mem: "16G"
     time: "2:00:00"
-  # ... additional resource configurations
+  gather_iteration:
+    threads: 1
+    mem: "3G"
+    time: "1:00:00"
+  train_nn:
+    threads: 4
+    mem: "12G"
+    time: "1:00:00"
 ```
+
+### Iteration Configuration
+
+The `max_iterations` parameter controls how many times the pipeline alternates between PRSFNN block processing and neural network training:
+
+- `max_iterations: 2` (default) - Original behavior: initial run → train NN → final run
+- `max_iterations: 3` - Adds one more refinement cycle
+- `max_iterations: 5` - More iterations for potential convergence
+
+### Neural Network Configuration
+
+The `nn_hidden_units` parameter controls the number of hidden units in the neural network that learns annotation effects:
+
+- `nn_hidden_units: 3` (default) - Small network, faster training
+- `nn_hidden_units: 5` - Medium capacity
+- `nn_hidden_units: 10` - Higher capacity for complex annotation patterns
 
 ### Resource Configuration
 
@@ -112,13 +171,14 @@ snakemake gather_final
 
 ## Output Files
 
-The pipeline generates several key outputs in your specified output directory:
+The pipeline generates outputs organized by iteration in your specified output directory:
 
-- **`PRSFNN_out_initial.tsv`** - Initial PRS results from all blocks
-- **`trained_model.bson`** - Trained neural network model
-- **`PRSFNN_out_final.tsv`** - Final PRS results with neural network integration
-- **Block-specific directories** - Individual results for each LD block
-- **Log files** - Execution logs in the logs directory
+- **`iter{N}/PRSFNN_out_aggregated.tsv`** - Aggregated PRS results for iteration N
+- **`iter{N}/{BLOCK}/PRSFNN_out.tsv`** - Per-block results for iteration N
+- **`trained_model_iter{N}.bson`** - Trained neural network model from iteration N
+- **Log files** - Execution logs in `logs/iter{N}/{BLOCK}/`
+
+The final results are in `iter{max_iterations-1}/PRSFNN_out_aggregated.tsv`.
 
 ## File Structure
 
